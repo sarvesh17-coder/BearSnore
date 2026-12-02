@@ -21,6 +21,7 @@ class AlarmService : Service() {
     private var ringtone: Ringtone? = null
     private var toneGenerator: ToneGenerator? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var alarmLabel = ""
 
     private val ringtoneReplay = object : Runnable {
         override fun run() {
@@ -49,6 +50,7 @@ class AlarmService : Service() {
             return START_NOT_STICKY
         }
 
+        alarmLabel = intent?.getStringExtra(EXTRA_ALARM_LABEL) ?: alarmLabel
         startForeground(NOTIFICATION_ID, buildNotification())
         startAlarmSound()
         holdWakeLock()
@@ -76,7 +78,12 @@ class AlarmService : Service() {
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(getString(R.string.alarm_notification_title))
-            .setContentText(getString(R.string.alarm_notification_text))
+            .setContentText(
+                getString(
+                    R.string.alarm_notification_text,
+                    alarmLabel.ifBlank { getString(R.string.default_alarm_label) }
+                )
+            )
             .setCategory(Notification.CATEGORY_ALARM)
             .setPriority(Notification.PRIORITY_MAX)
             .setOngoing(true)
@@ -144,6 +151,7 @@ class AlarmService : Service() {
         private const val CHANNEL_ID = "bearsnore_alarm"
         private const val NOTIFICATION_ID = 1
         private const val ALARM_ACTIVITY_REQUEST = 2001
+        const val EXTRA_ALARM_LABEL = "com.bearsnore.extra.ALARM_LABEL"
         private const val SOUND_CHECK_INTERVAL_MILLIS = 1_000L
         private const val FALLBACK_BEEP_DURATION_MILLIS = 900
         private const val FALLBACK_BEEP_INTERVAL_MILLIS = 1_200L

@@ -1,18 +1,43 @@
 # BearSnore
 
-BearSnore is a simple Android alarm clock with one rule: it keeps ringing until you shake your phone continuously for 10 seconds.
+BearSnore is an Android alarm app with a cozy midnight-and-amber interface. It keeps ringing until you shake your phone continuously for 10 seconds.
 
 ## Features
 
-- Choose a one-time wake-up time using Android's exact alarm scheduling.
-- Alarm sound runs in a foreground service and continues if the alarm screen is left.
-- Shake progress resets when the phone stops moving for more than 650 ms.
-- A persistent notification can bring the alarm screen back to the foreground.
+- Create, edit, enable, and delete multiple alarms.
+- Make an alarm one-time or repeat it on selected weekdays.
+- Restore enabled alarms after a reboot or a system time/time-zone change.
+- Hear the alarm from a foreground service and return to it from its notification.
+- Shake progress resets after the phone stops moving for more than 650 ms.
+- Existing one-time alarms are migrated when upgrading from BearSnore 1.x.
 
-## Build and run
+## Build and test
 
-Open this folder in Android Studio and let it sync the Gradle project, or run `./gradlew assembleDebug`. Use an Android 8.0 (API 26) or newer device or emulator.
+Open the project in Android Studio, or run:
 
-On first use, allow notifications. When prompted, allow BearSnore to schedule exact alarms in Android settings, then tap **Set alarm** again. Set the device alarm volume to a comfortable level and keep the phone within reach.
+```sh
+./gradlew testDebugUnitTest assembleDebug lintDebug
+```
 
-The project targets Android 15 (API 35). Alarm delivery and full-screen behavior can vary by device manufacturer and Android notification settings; test on the device you intend to use.
+The app supports Android 8.0 (API 26) and newer and targets Android 16 (API 36). On first use, allow notifications and exact alarms. Keep the phone nearby and its alarm volume up.
+
+## Google Play release
+
+The project targets API 36, as required for new apps by [Google Play's current target API policy](https://support.google.com/googleplay/android-developer/answer/11926878). Publishing still requires a Google Play Console developer account and a signed app bundle. BearSnore has not yet been submitted to or published on Google Play.
+
+Create and protect an upload key; do not commit it:
+
+```sh
+keytool -genkeypair -v \
+  -keystore "$HOME/.android/bearsnore-upload-key.jks" \
+  -keyalg RSA -keysize 2048 -validity 10000 \
+  -alias bearsnore-upload
+```
+
+Copy `keystore.properties.example` to `keystore.properties`, set the actual keystore path and passwords, then build the signed bundle:
+
+```sh
+./gradlew bundleRelease
+```
+
+The bundle is written to `app/build/outputs/bundle/release/app-release.aab`. Keep the keystore and its passwords backed up securely; Play Console will also require the store listing, data-safety answers, content rating, and declarations for alarm/full-screen notification permissions. Alarm times and labels stay on-device; motion readings are processed locally and are not sent to a server.

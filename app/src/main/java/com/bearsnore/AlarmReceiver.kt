@@ -8,12 +8,21 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != MainActivity.ACTION_START_ALARM) return
 
+        val alarmId = intent.getLongExtra(AlarmScheduler.EXTRA_ALARM_ID, 0L)
+        val alarms = AlarmStore.load(context)
+        val alarm = alarms.firstOrNull { it.id == alarmId && it.enabled } ?: return
+        if (alarm.repeats) {
+            AlarmScheduler.schedule(context, alarm)
+        } else {
+            AlarmStore.save(
+                context,
+                alarms.map { if (it.id == alarm.id) it.copy(enabled = false) else it }
+            )
+        }
+
         val serviceIntent = Intent(context, AlarmService::class.java)
             .setAction(MainActivity.ACTION_START_ALARM)
+            .putExtra(AlarmService.EXTRA_ALARM_LABEL, alarm.label)
         context.startForegroundService(serviceIntent)
-        context.getSharedPreferences(MainActivity.PREFERENCES_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .remove(MainActivity.KEY_ALARM_TIME)
-            .apply()
     }
 }

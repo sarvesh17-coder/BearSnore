@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">BearSnore</string>
+    <string name="bear_mascot">🐻</string>
+    <string name="tagline">Your alarm won\'t quit until you do.</string>
+    <string name="no_alarm_set">No alarm set</string>
+    <string name="alarm_instructions">Choose a wake-up time. When it rings, shake continuously for 10 seconds to dismiss it.</string>
+    <string name="phone_reminder">Keep your phone nearby and its alarm volume up.</string>
+    <string name="set_alarm">Set alarm</string>
+    <string name="cancel_alarm">Cancel alarm</string>
+    <string name="allow_notifications">Allow notifications so the alarm can reach you.</string>
+    <string name="allow_exact_alarms">Allow exact alarms, then tap Set alarm again.</string>
+    <string name="alarm_set">Alarm set.</string>
+    <string name="alarm_cancelled">Alarm cancelled.</string>
+    <string name="alarm_set_for">Alarm set for %1$s</string>
+    <string name="wake_up">WAKE UP!</string>
+    <string name="shake_to_dismiss">Shake your phone continuously to turn off the alarm.</string>
+    <string name="keep_shaking">Keep shaking!</string>
+    <string name="no_motion_sensor">No motion sensor was found. The alarm will keep ringing.</string>
+    <string name="progress_resets">Stop shaking? Progress resets.</string>
+    <string name="alarm_dismissed">Nice work. Have a good morning!</string>
+    <string name="done">Done</string>
+    <string name="seconds_remaining">%1$ds</string>
+    <string name="alarm_notification_title">BearSnore is ringing</string>
+    <string name="alarm_notification_text">Shake continuously for 10 seconds to dismiss</string>
+    <string name="alarm_channel_name">Alarm</string>
+    <string name="alarm_channel_description">Active BearSnore alarm</string>
+</resources>

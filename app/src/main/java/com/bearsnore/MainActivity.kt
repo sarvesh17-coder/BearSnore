@@ -10,6 +10,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -17,8 +18,8 @@ import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -32,9 +33,11 @@ import java.util.Date
 
 class MainActivity : Activity() {
     private lateinit var alarmList: LinearLayout
+    private lateinit var alarmCount: TextView
     private lateinit var nextAlarmTime: TextView
     private lateinit var nextAlarmDetail: TextView
     private lateinit var statusBanner: TextView
+    private var ringtonePickerCallback: ((Uri?) -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,10 +59,25 @@ class MainActivity : Activity() {
         }
     }
 
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != RINGTONE_PICKER_REQUEST) return
+        val callback = ringtonePickerCallback
+        ringtonePickerCallback = null
+        if (resultCode != RESULT_OK) return
+        val selectedUri = if (Build.VERSION.SDK_INT >= 33) {
+            data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+        } else {
+            data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        }
+        callback?.invoke(selectedUri)
+    }
+
     private fun buildScreen() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(28))
+            setPadding(dp(20), dp(18), dp(20), dp(100))
             setBackgroundColor(NIGHT)
         }
 
@@ -107,16 +125,17 @@ class MainActivity : Activity() {
         }
         page.addView(statusBanner, fullWidth().apply { bottomMargin = dp(14) })
 
-        page.addView(actionButton(getString(R.string.add_alarm), AMBER, NIGHT) {
-            if (ensureAlarmPermissions()) showAlarmEditor()
-        }, fullWidth().apply { bottomMargin = dp(24) })
-
         val sectionHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         sectionHeader.addView(text(getString(R.string.your_alarms), 20f, WHITE, bold = true),
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        alarmCount = text(getString(R.string.alarm_count, 0), 12f, AMBER, bold = true).apply {
+            background = roundedBackground(0xFF2D394D.toInt(), 14)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+        }
+        sectionHeader.addView(alarmCount)
         page.addView(sectionHeader, fullWidth().apply { bottomMargin = dp(12) })
 
         alarmList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -127,14 +146,35 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(24), dp(10), 0)
         }, fullWidth())
 
-        setContentView(ScrollView(this).apply {
+        val frame = FrameLayout(this)
+        frame.addView(ScrollView(this).apply {
             isFillViewport = true
             addView(page)
+        }, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        frame.addView(text("+", 32f, NIGHT, bold = true).apply {
+            gravity = Gravity.CENTER
+            contentDescription = getString(R.string.add_alarm)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(AMBER)
+            }
+            elevation = dp(8).toFloat()
+            setOnClickListener {
+                if (ensureAlarmPermissions()) showAlarmEditor()
+            }
+        }, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM or Gravity.END).apply {
+            marginEnd = dp(24)
+            bottomMargin = dp(24)
         })
+        setContentView(frame)
     }
 
     private fun renderAlarms() {
         val alarms = AlarmStore.load(this).sortedWith(compareBy({ it.hour }, { it.minute }, { it.id }))
+        alarmCount.text = getString(R.string.alarm_count, alarms.size)
         alarmList.removeAllViews()
         if (alarms.isEmpty()) {
             val empty = LinearLayout(this).apply {
@@ -195,6 +235,16 @@ class MainActivity : Activity() {
             setPadding(0, dp(8), 0, dp(12))
         }, fullWidth())
 
+        card.addView(text(
+            getString(R.string.sound_summary, alarmSoundName(alarm.soundUri)),
+            13f,
+            MUTED
+        ).apply {
+            contentDescription = getString(R.string.change_sound_for_alarm, alarm.label)
+            setPadding(0, 0, 0, dp(12))
+            setOnClickListener { changeAlarmSound(alarm) }
+        }, fullWidth())
+
         val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
@@ -231,6 +281,32 @@ class MainActivity : Activity() {
             hint = getString(R.string.alarm_label_hint)
             setText(existing?.label ?: "")
         }
+        var selectedSoundUri = existing?.soundUri
+        val soundSummary = text(
+            getString(R.string.sound_summary, alarmSoundName(selectedSoundUri)),
+            14f,
+            SOFT_WHITE
+        )
+        val soundSelector = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = roundedBackground(CARD, 14)
+            addView(text(getString(R.string.sound_icon), 19f, AMBER, bold = true))
+            addView(soundSummary, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(10)
+            })
+            addView(text("›", 24f, MUTED))
+            setOnClickListener {
+                launchRingtonePicker(selectedSoundUri) { pickedUri ->
+                    selectedSoundUri = normalizeSoundUri(pickedUri)
+                    soundSummary.text = getString(
+                        R.string.sound_summary,
+                        alarmSoundName(selectedSoundUri)
+                    )
+                }
+            }
+        }
         val selectedDays = existing?.repeatDays?.toMutableSet() ?: mutableSetOf()
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -238,6 +314,7 @@ class MainActivity : Activity() {
         }
         form.addView(labelInput, fullWidth().apply { bottomMargin = dp(6) })
         form.addView(timePicker, fullWidth())
+        form.addView(soundSelector, fullWidth().apply { topMargin = dp(4) })
         form.addView(text(getString(R.string.repeat_on), 14f, SOFT_WHITE, bold = true).apply {
             setPadding(0, dp(8), 0, dp(8))
         }, fullWidth())
@@ -298,7 +375,8 @@ class MainActivity : Activity() {
                     hour = timePicker.hour,
                     minute = timePicker.minute,
                     repeatDays = selectedDays.toSet(),
-                    enabled = existing?.enabled ?: true
+                    enabled = existing?.enabled ?: true,
+                    soundUri = selectedSoundUri
                 )
                 val updatedAlarms = if (existing == null) {
                     latestAlarms + alarm
@@ -342,6 +420,40 @@ class MainActivity : Activity() {
                 renderAlarms()
             }
             .show()
+    }
+
+    private fun changeAlarmSound(alarm: WakeAlarm) {
+        launchRingtonePicker(alarm.soundUri) { pickedUri ->
+            val updated = alarm.copy(soundUri = normalizeSoundUri(pickedUri))
+            val alarms = AlarmStore.load(this).map { if (it.id == alarm.id) updated else it }
+            AlarmStore.save(this, alarms)
+            renderAlarms()
+        }
+    }
+
+    private fun launchRingtonePicker(currentSoundUri: String?, onPicked: (Uri?) -> Unit) {
+        val defaultUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val existingUri = currentSoundUri?.let(Uri::parse) ?: defaultUri
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, getString(R.string.choose_alarm_sound))
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, defaultUri)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+        ringtonePickerCallback = onPicked
+        startActivityForResult(intent, RINGTONE_PICKER_REQUEST)
+    }
+
+    private fun normalizeSoundUri(uri: Uri?): String? {
+        val defaultUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        return if (uri == null || uri == defaultUri) null else uri.toString()
+    }
+
+    private fun alarmSoundName(soundUri: String?): String {
+        if (soundUri == null) return getString(R.string.default_alarm_sound)
+        val ringtone = RingtoneManager.getRingtone(this, Uri.parse(soundUri))
+        return ringtone?.getTitle(this) ?: getString(R.string.selected_alarm_sound)
     }
 
     private fun updateNextAlarm(alarms: List<WakeAlarm>) {
@@ -449,19 +561,6 @@ class MainActivity : Activity() {
         if (bold) setTypeface(typeface, Typeface.BOLD)
     }
 
-    private fun actionButton(label: String, backgroundColor: Int, textColor: Int, onClick: () -> Unit) =
-        Button(this).apply {
-            text = label
-            textSize = 16f
-            setTextColor(textColor)
-            isAllCaps = false
-            typeface = Typeface.DEFAULT_BOLD
-            background = roundedBackground(backgroundColor, 16)
-            minHeight = dp(56)
-            elevation = dp(2).toFloat()
-            setOnClickListener { onClick() }
-        }
-
     private fun roundedBackground(color: Int, radiusDp: Int) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = dp(radiusDp).toFloat()
@@ -478,6 +577,7 @@ class MainActivity : Activity() {
         const val ACTION_START_ALARM = "com.bearsnore.action.START_ALARM"
         const val ACTION_STOP_ALARM = "com.bearsnore.action.STOP_ALARM"
         private const val NOTIFICATION_PERMISSION_REQUEST = 1003
+        private const val RINGTONE_PICKER_REQUEST = 1004
         private const val NIGHT = 0xFF111827.toInt()
         private const val CARD = 0xFF1E293B.toInt()
         private const val AMBER = 0xFFF5A623.toInt()

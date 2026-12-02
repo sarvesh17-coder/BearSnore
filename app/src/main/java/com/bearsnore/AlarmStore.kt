@@ -47,6 +47,7 @@ object AlarmStore {
                         .put("repeatDays", JSONArray().apply {
                             alarm.repeatDays.sorted().forEach(::put)
                         })
+                        .put("soundUri", alarm.soundUri)
                         .put("enabled", alarm.enabled)
                 )
             }
@@ -78,7 +79,8 @@ object AlarmStore {
                 repeatDays = buildSet {
                     for (dayIndex in 0 until days.length()) add(days.getInt(dayIndex))
                 },
-                enabled = entry.getBoolean("enabled")
+                enabled = entry.getBoolean("enabled"),
+                soundUri = if (entry.isNull("soundUri")) null else entry.getString("soundUri")
             )
         }
     }

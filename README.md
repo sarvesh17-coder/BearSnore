@@ -6,6 +6,8 @@ BearSnore is an Android alarm app with a cozy midnight-and-amber interface. It k
 
 - Create, edit, enable, and delete multiple alarms.
 - Make an alarm one-time or repeat it on selected weekdays.
+- Choose an alarm sound for each alarm from the device's available alarm tones.
+- See every alarm on the home screen and add one with the floating + button.
 - Restore enabled alarms after a reboot or a system time/time-zone change.
 - Hear the alarm from a foreground service and return to it from its notification.
 - Shake progress resets after the phone stops moving for more than 650 ms.

@@ -10,6 +10,7 @@ import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.media.ToneGenerator
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -22,6 +23,7 @@ class AlarmService : Service() {
     private var toneGenerator: ToneGenerator? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var alarmLabel = ""
+    private var alarmSoundUri: Uri? = null
 
     private val ringtoneReplay = object : Runnable {
         override fun run() {
@@ -51,10 +53,17 @@ class AlarmService : Service() {
         }
 
         alarmLabel = intent?.getStringExtra(EXTRA_ALARM_LABEL) ?: alarmLabel
+        if (intent?.hasExtra(EXTRA_ALARM_SOUND_URI) == true) {
+            val newSoundUri = intent.getStringExtra(EXTRA_ALARM_SOUND_URI)?.let(Uri::parse)
+            if (newSoundUri != alarmSoundUri) {
+                stopAlarmSound()
+                alarmSoundUri = newSoundUri
+            }
+        }
         startForeground(NOTIFICATION_ID, buildNotification())
         startAlarmSound()
         holdWakeLock()
-        return START_STICKY
+        return START_REDELIVER_INTENT
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -107,9 +116,10 @@ class AlarmService : Service() {
 
     private fun startAlarmSound() {
         if (ringtone?.isPlaying == true || toneGenerator != null) return
-        val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val defaultAlarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        ringtone = alarmUri?.let { RingtoneManager.getRingtone(this, it) }
+        ringtone = alarmSoundUri?.let { RingtoneManager.getRingtone(this, it) }
+            ?: defaultAlarmUri?.let { RingtoneManager.getRingtone(this, it) }
         val activeRingtone = ringtone
         if (activeRingtone != null) {
             activeRingtone.setStreamType(AudioManager.STREAM_ALARM)
@@ -152,6 +162,7 @@ class AlarmService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val ALARM_ACTIVITY_REQUEST = 2001
         const val EXTRA_ALARM_LABEL = "com.bearsnore.extra.ALARM_LABEL"
+        const val EXTRA_ALARM_SOUND_URI = "com.bearsnore.extra.ALARM_SOUND_URI"
         private const val SOUND_CHECK_INTERVAL_MILLIS = 1_000L
         private const val FALLBACK_BEEP_DURATION_MILLIS = 900
         private const val FALLBACK_BEEP_INTERVAL_MILLIS = 1_200L

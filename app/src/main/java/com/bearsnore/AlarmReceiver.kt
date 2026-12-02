@@ -23,6 +23,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val serviceIntent = Intent(context, AlarmService::class.java)
             .setAction(MainActivity.ACTION_START_ALARM)
             .putExtra(AlarmService.EXTRA_ALARM_LABEL, alarm.label)
+            .putExtra(AlarmService.EXTRA_ALARM_SOUND_URI, alarm.soundUri)
         context.startForegroundService(serviceIntent)
     }
 }

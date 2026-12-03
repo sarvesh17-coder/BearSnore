@@ -24,12 +24,22 @@ class AlarmService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var alarmLabel = ""
     private var alarmSoundUri: Uri? = null
+    private var shakeDurationSeconds = WakeAlarm.DEFAULT_SHAKE_DURATION_SECONDS
+    private var previousAlarmVolume: Int? = null
 
     private val ringtoneReplay = object : Runnable {
         override fun run() {
             val activeRingtone = ringtone ?: return
             if (!activeRingtone.isPlaying) activeRingtone.play()
             soundHandler.postDelayed(this, SOUND_CHECK_INTERVAL_MILLIS)
+        }
+    }
+
+    private val volumeEnforcer = object : Runnable {
+        override fun run() {
+            if (ringtone == null && toneGenerator == null) return
+            enforceFullAlarmVolume()
+            soundHandler.postDelayed(this, VOLUME_ENFORCEMENT_INTERVAL_MILLIS)
         }
     }
 
@@ -53,15 +63,24 @@ class AlarmService : Service() {
         }
 
         alarmLabel = intent?.getStringExtra(EXTRA_ALARM_LABEL) ?: alarmLabel
+        shakeDurationSeconds = intent?.getIntExtra(
+            EXTRA_SHAKE_DURATION_SECONDS,
+            shakeDurationSeconds
+        )?.coerceIn(
+            WakeAlarm.MIN_SHAKE_DURATION_SECONDS,
+            WakeAlarm.MAX_SHAKE_DURATION_SECONDS
+        ) ?: shakeDurationSeconds
         if (intent?.hasExtra(EXTRA_ALARM_SOUND_URI) == true) {
             val newSoundUri = intent.getStringExtra(EXTRA_ALARM_SOUND_URI)?.let(Uri::parse)
             if (newSoundUri != alarmSoundUri) {
-                stopAlarmSound()
+                stopAlarmSound(restoreVolume = false)
                 alarmSoundUri = newSoundUri
             }
         }
         startForeground(NOTIFICATION_ID, buildNotification())
+        enforceFullAlarmVolume()
         startAlarmSound()
+        startVolumeEnforcement()
         holdWakeLock()
         return START_REDELIVER_INTENT
     }
@@ -81,7 +100,9 @@ class AlarmService : Service() {
         val alarmIntent = PendingIntent.getActivity(
             this,
             ALARM_ACTIVITY_REQUEST,
-            Intent(this, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(this, AlarmActivity::class.java)
+                .putExtra(EXTRA_SHAKE_DURATION_SECONDS, shakeDurationSeconds)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         return Notification.Builder(this, CHANNEL_ID)
@@ -90,7 +111,8 @@ class AlarmService : Service() {
             .setContentText(
                 getString(
                     R.string.alarm_notification_text,
-                    alarmLabel.ifBlank { getString(R.string.default_alarm_label) }
+                    alarmLabel.ifBlank { getString(R.string.default_alarm_label) },
+                    shakeDurationSeconds
                 )
             )
             .setCategory(Notification.CATEGORY_ALARM)
@@ -134,6 +156,21 @@ class AlarmService : Service() {
         }
     }
 
+    private fun startVolumeEnforcement() {
+        soundHandler.removeCallbacks(volumeEnforcer)
+        soundHandler.post(volumeEnforcer)
+    }
+
+    private fun enforceFullAlarmVolume() {
+        val audioManager = getSystemService(AudioManager::class.java)
+        val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
+        if (previousAlarmVolume == null) previousAlarmVolume = currentVolume
+        val maximumVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        if (currentVolume != maximumVolume) {
+            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, maximumVolume, 0)
+        }
+    }
+
     private fun holdWakeLock() {
         if (wakeLock?.isHeld == true) return
         wakeLock = getSystemService(PowerManager::class.java)
@@ -147,14 +184,22 @@ class AlarmService : Service() {
         stopSelf()
     }
 
-    private fun stopAlarmSound() {
+    private fun stopAlarmSound(restoreVolume: Boolean = true) {
         soundHandler.removeCallbacks(ringtoneReplay)
         soundHandler.removeCallbacks(fallbackBeep)
+        soundHandler.removeCallbacks(volumeEnforcer)
         ringtone?.stop()
         ringtone = null
         toneGenerator?.stopTone()
         toneGenerator?.release()
         toneGenerator = null
+        if (restoreVolume) {
+            previousAlarmVolume?.let {
+                getSystemService(AudioManager::class.java)
+                    .setStreamVolume(AudioManager.STREAM_ALARM, it, 0)
+            }
+            previousAlarmVolume = null
+        }
     }
 
     companion object {
@@ -163,7 +208,9 @@ class AlarmService : Service() {
         private const val ALARM_ACTIVITY_REQUEST = 2001
         const val EXTRA_ALARM_LABEL = "com.bearsnore.extra.ALARM_LABEL"
         const val EXTRA_ALARM_SOUND_URI = "com.bearsnore.extra.ALARM_SOUND_URI"
+        const val EXTRA_SHAKE_DURATION_SECONDS = "com.bearsnore.extra.SHAKE_DURATION_SECONDS"
         private const val SOUND_CHECK_INTERVAL_MILLIS = 1_000L
+        private const val VOLUME_ENFORCEMENT_INTERVAL_MILLIS = 250L
         private const val FALLBACK_BEEP_DURATION_MILLIS = 900
         private const val FALLBACK_BEEP_INTERVAL_MILLIS = 1_200L
         private const val WAKE_LOCK_TIMEOUT_MILLIS = 30 * 60 * 1_000L

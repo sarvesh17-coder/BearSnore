@@ -24,6 +24,7 @@ class AlarmReceiver : BroadcastReceiver() {
             .setAction(MainActivity.ACTION_START_ALARM)
             .putExtra(AlarmService.EXTRA_ALARM_LABEL, alarm.label)
             .putExtra(AlarmService.EXTRA_ALARM_SOUND_URI, alarm.soundUri)
+            .putExtra(AlarmService.EXTRA_SHAKE_DURATION_SECONDS, alarm.shakeDurationSeconds)
         context.startForegroundService(serviceIntent)
     }
 }

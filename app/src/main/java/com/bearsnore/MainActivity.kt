@@ -20,8 +20,8 @@ import android.view.Gravity
 import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.NumberPicker
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
@@ -85,58 +85,49 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_bearsnore_foreground)
-            contentDescription = getString(R.string.app_name)
-        }, LinearLayout.LayoutParams(dp(54), dp(54)))
         val heading = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, 0, 0)
         }
-        heading.addView(text(getString(R.string.app_name), 25f, WHITE, bold = true), fullWidth())
-        heading.addView(text(getString(R.string.tagline), 13f, MUTED), fullWidth())
+        heading.addView(text(getString(R.string.alarm_screen_title), 34f, WHITE, bold = true), fullWidth())
+        heading.addView(text(getString(R.string.app_name), 13f, MUTED), fullWidth())
         header.addView(heading, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        page.addView(header, fullWidth().apply { bottomMargin = dp(22) })
+        page.addView(header, fullWidth().apply { bottomMargin = dp(24) })
 
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(22), dp(22), dp(22))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF273653.toInt(), 0xFF202B40.toInt())
-            ).apply { cornerRadius = dp(24).toFloat() }
-            elevation = dp(3).toFloat()
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+            background = roundedBackground(CARD, 20)
         }
         hero.addView(text(getString(R.string.next_wakeup), 12f, AMBER, bold = true), fullWidth())
-        nextAlarmTime = text("--:--", 42f, WHITE, bold = true).apply {
+        nextAlarmTime = text("--:--", 46f, WHITE, bold = true).apply {
             setPadding(0, dp(7), 0, dp(2))
         }
         hero.addView(nextAlarmTime, fullWidth())
         nextAlarmDetail = text(getString(R.string.no_alarms_yet), 14f, SOFT_WHITE)
         hero.addView(nextAlarmDetail, fullWidth())
-        page.addView(hero, fullWidth().apply { bottomMargin = dp(16) })
+        page.addView(hero, fullWidth().apply { bottomMargin = dp(28) })
 
         statusBanner = text("", 13f, WHITE).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = roundedBackground(0xFF493718.toInt(), 14)
+            background = roundedBackground(0xFF332719.toInt(), 14)
             visibility = View.GONE
             setOnClickListener { ensureAlarmPermissions() }
         }
-        page.addView(statusBanner, fullWidth().apply { bottomMargin = dp(14) })
+        page.addView(statusBanner, fullWidth().apply { bottomMargin = dp(18) })
 
         val sectionHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        sectionHeader.addView(text(getString(R.string.your_alarms), 20f, WHITE, bold = true),
+        sectionHeader.addView(text(getString(R.string.your_alarms), 22f, WHITE, bold = true),
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         alarmCount = text(getString(R.string.alarm_count, 0), 12f, AMBER, bold = true).apply {
-            background = roundedBackground(0xFF2D394D.toInt(), 14)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = roundedBackground(0xFF292A2D.toInt(), 14)
+            setPadding(dp(11), dp(6), dp(11), dp(6))
         }
         sectionHeader.addView(alarmCount)
-        page.addView(sectionHeader, fullWidth().apply { bottomMargin = dp(12) })
+        page.addView(sectionHeader, fullWidth().apply { bottomMargin = dp(14) })
 
         alarmList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(alarmList, fullWidth())
@@ -165,9 +156,9 @@ class MainActivity : Activity() {
             setOnClickListener {
                 if (ensureAlarmPermissions()) showAlarmEditor()
             }
-        }, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM or Gravity.END).apply {
-            marginEnd = dp(24)
-            bottomMargin = dp(24)
+        }, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.BOTTOM or Gravity.END).apply {
+            marginEnd = dp(22)
+            bottomMargin = dp(22)
         })
         setContentView(frame)
     }
@@ -203,9 +194,8 @@ class MainActivity : Activity() {
     private fun alarmCard(alarm: WakeAlarm): View {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(14))
+            setPadding(dp(18), dp(18), dp(18), dp(14))
             background = roundedBackground(CARD, 20)
-            elevation = dp(1).toFloat()
         }
         val mainRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -214,11 +204,11 @@ class MainActivity : Activity() {
         val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         details.addView(text(
             DateFormat.getTimeInstance(DateFormat.SHORT).format(timeFor(alarm)),
-            32f,
+            38f,
             if (alarm.enabled) WHITE else MUTED,
             bold = true
         ), fullWidth())
-        details.addView(text(alarm.label, 15f, if (alarm.enabled) SOFT_WHITE else MUTED), fullWidth())
+        details.addView(text(alarm.label, 14f, if (alarm.enabled) SOFT_WHITE else MUTED), fullWidth())
         mainRow.addView(details, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
         val toggle = Switch(this).apply {
@@ -232,16 +222,24 @@ class MainActivity : Activity() {
         card.addView(mainRow, fullWidth())
 
         card.addView(text(repeatDescription(alarm), 13f, if (alarm.enabled) AMBER else MUTED).apply {
-            setPadding(0, dp(8), 0, dp(12))
+            setPadding(0, dp(8), 0, dp(10))
+        }, fullWidth())
+        card.addView(text(
+            getString(R.string.shake_timer_summary, alarm.shakeDurationSeconds),
+            13f,
+            MUTED
+        ).apply {
+            setPadding(0, 0, 0, dp(10))
         }, fullWidth())
 
         card.addView(text(
             getString(R.string.sound_summary, alarmSoundName(alarm.soundUri)),
             13f,
-            MUTED
+            SOFT_WHITE
         ).apply {
             contentDescription = getString(R.string.change_sound_for_alarm, alarm.label)
-            setPadding(0, 0, 0, dp(12))
+            background = roundedBackground(0xFF292A2D.toInt(), 12)
+            setPadding(dp(11), dp(8), dp(11), dp(8))
             setOnClickListener { changeAlarmSound(alarm) }
         }, fullWidth())
 
@@ -251,12 +249,13 @@ class MainActivity : Activity() {
         }
         actionRow.addView(text(getString(R.string.edit_alarm), 14f, SOFT_WHITE).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = roundedBackground(0xFF292A2D.toInt(), 12)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
             setOnClickListener { showAlarmEditor(alarm) }
         })
         actionRow.addView(text(getString(R.string.delete_alarm), 14f, 0xFFFF9A8B.toInt()).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(14), dp(8), 0, dp(8))
+            setPadding(dp(12), dp(8), 0, dp(8))
             setOnClickListener { confirmDelete(alarm) }
         })
         card.addView(actionRow, fullWidth())
@@ -308,6 +307,16 @@ class MainActivity : Activity() {
             }
         }
         val selectedDays = existing?.repeatDays?.toMutableSet() ?: mutableSetOf()
+        val shakeDurationPicker = NumberPicker(this).apply {
+            minValue = WakeAlarm.MIN_SHAKE_DURATION_SECONDS
+            maxValue = WakeAlarm.MAX_SHAKE_DURATION_SECONDS
+            value = existing?.shakeDurationSeconds ?: WakeAlarm.DEFAULT_SHAKE_DURATION_SECONDS
+            displayedValues = (minValue..maxValue).map {
+                getString(R.string.shake_duration_option, it)
+            }.toTypedArray()
+            wrapSelectorWheel = false
+            contentDescription = getString(R.string.shake_duration_title)
+        }
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(4), dp(20), dp(12))
@@ -315,6 +324,17 @@ class MainActivity : Activity() {
         form.addView(labelInput, fullWidth().apply { bottomMargin = dp(6) })
         form.addView(timePicker, fullWidth())
         form.addView(soundSelector, fullWidth().apply { topMargin = dp(4) })
+        form.addView(text(getString(R.string.shake_duration_title), 14f, SOFT_WHITE, bold = true).apply {
+            setPadding(0, dp(12), 0, dp(2))
+        }, fullWidth())
+        val shakeDurationRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(text(getString(R.string.shake_duration_description), 13f, MUTED),
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(shakeDurationPicker, LinearLayout.LayoutParams(dp(100), dp(56)))
+        }
+        form.addView(shakeDurationRow, fullWidth())
         form.addView(text(getString(R.string.repeat_on), 14f, SOFT_WHITE, bold = true).apply {
             setPadding(0, dp(8), 0, dp(8))
         }, fullWidth())
@@ -376,7 +396,8 @@ class MainActivity : Activity() {
                     minute = timePicker.minute,
                     repeatDays = selectedDays.toSet(),
                     enabled = existing?.enabled ?: true,
-                    soundUri = selectedSoundUri
+                    soundUri = selectedSoundUri,
+                    shakeDurationSeconds = shakeDurationPicker.value
                 )
                 val updatedAlarms = if (existing == null) {
                     latestAlarms + alarm
@@ -578,11 +599,11 @@ class MainActivity : Activity() {
         const val ACTION_STOP_ALARM = "com.bearsnore.action.STOP_ALARM"
         private const val NOTIFICATION_PERMISSION_REQUEST = 1003
         private const val RINGTONE_PICKER_REQUEST = 1004
-        private const val NIGHT = 0xFF111827.toInt()
-        private const val CARD = 0xFF1E293B.toInt()
-        private const val AMBER = 0xFFF5A623.toInt()
+        private const val NIGHT = 0xFF101113.toInt()
+        private const val CARD = 0xFF1C1C1E.toInt()
+        private const val AMBER = 0xFFFF9F0A.toInt()
         private const val WHITE = Color.WHITE
-        private const val SOFT_WHITE = 0xFFE6EAF0.toInt()
-        private const val MUTED = 0xFF9AA7BA.toInt()
+        private const val SOFT_WHITE = 0xFFE5E5E7.toInt()
+        private const val MUTED = 0xFF8E8E93.toInt()
     }
 }

@@ -10,11 +10,13 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -31,6 +33,8 @@ class AlarmActivity : Activity(), SensorEventListener {
     private var shakeStartedAt = 0L
     private var lastShakeAt = 0L
     private var dismissed = false
+    private var shakeDurationSeconds = WakeAlarm.DEFAULT_SHAKE_DURATION_SECONDS
+    private var dismissAfterMillis = shakeDurationSeconds * 1_000L
 
     private val progressUpdater = object : Runnable {
         override fun run() {
@@ -40,10 +44,10 @@ class AlarmActivity : Activity(), SensorEventListener {
                 resetProgress()
             } else if (shakeStartedAt != 0L) {
                 val elapsed = now - shakeStartedAt
-                progressBar.progress = elapsed.coerceAtMost(DISMISS_AFTER_MILLIS).toInt()
-                val secondsLeft = ((DISMISS_AFTER_MILLIS - elapsed + 999) / 1000).coerceAtLeast(0)
+                progressBar.progress = elapsed.coerceAtMost(dismissAfterMillis).toInt()
+                val secondsLeft = ((dismissAfterMillis - elapsed + 999) / 1000).coerceAtLeast(0)
                 progressLabel.text = getString(R.string.seconds_remaining, secondsLeft)
-                if (elapsed >= DISMISS_AFTER_MILLIS) dismissAlarm()
+                if (elapsed >= dismissAfterMillis) dismissAlarm()
             }
             handler.postDelayed(this, UPDATE_INTERVAL_MILLIS)
         }
@@ -51,6 +55,8 @@ class AlarmActivity : Activity(), SensorEventListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        updateShakeDuration(intent)
+        volumeControlStream = AudioManager.STREAM_ALARM
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
@@ -70,6 +76,21 @@ class AlarmActivity : Activity(), SensorEventListener {
         }
         handler.post(progressUpdater)
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        updateShakeDuration(intent)
+        dismissed = false
+        progressBar.max = dismissAfterMillis.toInt()
+        resetProgress()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        if (isVolumeKey(keyCode)) true else super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        if (isVolumeKey(keyCode)) true else super.onKeyUp(keyCode, event)
 
     override fun onResume() {
         super.onResume()
@@ -151,14 +172,14 @@ class AlarmActivity : Activity(), SensorEventListener {
             }
         }
         progressLabel = TextView(this).apply {
-            text = getString(R.string.seconds_remaining, 10)
+            text = getString(R.string.seconds_remaining, shakeDurationSeconds)
             textSize = 42f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(0xFFF5A623.toInt())
             gravity = Gravity.CENTER
         }
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = DISMISS_AFTER_MILLIS.toInt()
+            max = dismissAfterMillis.toInt()
             progress = 0
             progressTintList = android.content.res.ColorStateList.valueOf(0xFFF5A623.toInt())
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFF374151.toInt())
@@ -182,9 +203,24 @@ class AlarmActivity : Activity(), SensorEventListener {
         shakeStartedAt = 0L
         lastShakeAt = 0L
         progressBar.progress = 0
-        progressLabel.text = getString(R.string.seconds_remaining, 10)
+        progressLabel.text = getString(R.string.seconds_remaining, shakeDurationSeconds)
         instruction.setText(R.string.shake_to_dismiss)
     }
+
+    private fun updateShakeDuration(intent: Intent?) {
+        shakeDurationSeconds = (intent?.getIntExtra(
+            AlarmService.EXTRA_SHAKE_DURATION_SECONDS,
+            WakeAlarm.DEFAULT_SHAKE_DURATION_SECONDS
+        ) ?: WakeAlarm.DEFAULT_SHAKE_DURATION_SECONDS).coerceIn(
+            WakeAlarm.MIN_SHAKE_DURATION_SECONDS,
+            WakeAlarm.MAX_SHAKE_DURATION_SECONDS
+        )
+        dismissAfterMillis = shakeDurationSeconds * 1_000L
+    }
+
+    private fun isVolumeKey(keyCode: Int) = keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+        keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+        keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
 
     private fun dismissAlarm() {
         if (dismissed) return
@@ -193,7 +229,7 @@ class AlarmActivity : Activity(), SensorEventListener {
         stopService(Intent(this, AlarmService::class.java).setAction(MainActivity.ACTION_STOP_ALARM))
         instruction.setText(R.string.alarm_dismissed)
         progressLabel.setText(R.string.done)
-        progressBar.progress = DISMISS_AFTER_MILLIS.toInt()
+        progressBar.progress = dismissAfterMillis.toInt()
     }
 
     private fun fullWidth() = LinearLayout.LayoutParams(
@@ -204,7 +240,6 @@ class AlarmActivity : Activity(), SensorEventListener {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
-        private const val DISMISS_AFTER_MILLIS = 10_000L
         private const val SHAKE_GAP_MILLIS = 650L
         private const val UPDATE_INTERVAL_MILLIS = 100L
         private const val SHAKE_THRESHOLD = 2.7f

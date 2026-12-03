@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">BearSnore</string>
+    <string name="alarm_screen_title">Alarm</string>
     <string name="bear_mascot">🐻</string>
     <string name="tagline">Wake up strong. Snooze no more.</string>
     <string name="next_wakeup">NEXT WAKE-UP</string>
@@ -14,7 +15,11 @@
     <string name="choose_alarm_sound">Choose alarm sound</string>
     <string name="change_sound_for_alarm">Change sound for %1$s</string>
     <string name="your_alarms">Your alarms</string>
-    <string name="shake_reminder">When it rings, shake continuously for 10 seconds to dismiss.</string>
+    <string name="shake_reminder">Set how long you need to shake each alarm before it stops.</string>
+    <string name="shake_timer_summary">Shake to dismiss · %1$d sec</string>
+    <string name="shake_duration_title">SHAKE TO DISMISS</string>
+    <string name="shake_duration_description">Shake continuously for</string>
+    <string name="shake_duration_option">%1$d sec</string>
     <string name="empty_alarm_title">Ready when you are</string>
     <string name="empty_alarm_message">Tap + to create a one-time alarm or choose the days it should repeat.</string>
     <string name="toggle_alarm">Toggle %1$s</string>
@@ -44,7 +49,7 @@
     <string name="done">Done</string>
     <string name="seconds_remaining">%1$ds</string>
     <string name="alarm_notification_title">BearSnore is ringing</string>
-    <string name="alarm_notification_text">%1$s · Shake continuously for 10 seconds to dismiss</string>
+    <string name="alarm_notification_text">%1$s · Shake continuously for %2$d seconds to dismiss</string>
     <string name="alarm_channel_name">Alarm</string>
     <string name="alarm_channel_description">Active BearSnore alarm</string>
     <string name="weekday_toggle">Repeat on %1$s</string>

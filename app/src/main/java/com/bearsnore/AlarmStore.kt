@@ -48,6 +48,7 @@ object AlarmStore {
                             alarm.repeatDays.sorted().forEach(::put)
                         })
                         .put("soundUri", alarm.soundUri)
+                        .put("shakeDurationSeconds", alarm.shakeDurationSeconds)
                         .put("enabled", alarm.enabled)
                 )
             }
@@ -80,7 +81,14 @@ object AlarmStore {
                     for (dayIndex in 0 until days.length()) add(days.getInt(dayIndex))
                 },
                 enabled = entry.getBoolean("enabled"),
-                soundUri = if (entry.isNull("soundUri")) null else entry.getString("soundUri")
+                soundUri = if (entry.isNull("soundUri")) null else entry.getString("soundUri"),
+                shakeDurationSeconds = entry.optInt(
+                    "shakeDurationSeconds",
+                    WakeAlarm.DEFAULT_SHAKE_DURATION_SECONDS
+                ).coerceIn(
+                    WakeAlarm.MIN_SHAKE_DURATION_SECONDS,
+                    WakeAlarm.MAX_SHAKE_DURATION_SECONDS
+                )
             )
         }
     }
